@@ -1,0 +1,3 @@
+2026-12-18T09:14:02Z ERROR payment client: dial tcp: lookup api.stripe.com on 10.96.0.10:53: read udp 10.1.4.22:51515->10.96.0.10:53: i/o timeout
+2026-12-18T09:14:05Z ERROR inventory: lookup redis.cache.svc.cluster.local: Temporary failure in name resolution
+2026-12-18T09:14:09Z WARN  retrying (3/5)

@@ -1,0 +1,187 @@
+[
+ {
+  "id": "aws-access-denied",
+  "title": "AWS identity lacks a permission",
+  "match": [
+   "AccessDenied(Exception)?",
+   "is not authorized to perform: [a-z0-9-]+:\\w+",
+   "UnauthorizedOperation"
+  ],
+  "cause": "The calling IAM identity has no allow (or hits an explicit deny/SCP/permission boundary) for that action and resource.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "aws sts get-caller-identity",
+   "Decode with: aws sts decode-authorization-message (if an encoded message is shown)"
+  ],
+  "fix": [
+   "Grant the smallest action/resource needed; if an explicit deny or SCP applies, involve the account owner"
+  ],
+  "prevent": [
+   "IAM Access Analyzer policy validation in CI"
+  ],
+  "learn": "The error names the action and principal. Check SCPs and boundaries when the role 'clearly' has the permission.",
+  "example": "User: arn:aws:sts::111122223333:assumed-role/ci/run is not authorized to perform: s3:PutObject on resource: arn:aws:s3:::logs/x because no identity-based policy allows the s3:PutObject action"
+ },
+ {
+  "id": "aws-expired",
+  "title": "AWS credentials expired",
+  "match": [
+   "ExpiredToken",
+   "The security token included in the request is expired",
+   "Token has expired and refresh failed"
+  ],
+  "cause": "Short-lived session or SSO token expired.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "aws sts get-caller-identity"
+  ],
+  "fix": [
+   "Re-authenticate (aws sso login) or extend the CI role session"
+  ],
+  "prevent": [
+   "Use SSO/OIDC with automatic refresh"
+  ],
+  "learn": "Long jobs outlive 1-hour sessions; set role duration to cover the job.",
+  "example": "An error occurred (ExpiredToken) when calling the DescribeInstances operation: The security token included in the request is expired"
+ },
+ {
+  "id": "gcp-permission",
+  "title": "GCP principal lacks a permission",
+  "match": [
+   "PERMISSION_DENIED",
+   "does not have [a-z]+\\.[a-zA-Z.]+ (access|permission)",
+   "Required '[a-z]+\\.[a-zA-Z.]+' permission"
+  ],
+  "cause": "The service account/user lacks the IAM permission, or an org policy/VPC-SC blocks it.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "gcloud config list",
+   "gcloud projects get-iam-policy <project> --flatten=bindings --filter=bindings.members:<principal>"
+  ],
+  "fix": [
+   "Grant a predefined role containing that permission at the narrowest scope"
+  ],
+  "prevent": [
+   "Policy Troubleshooter; IaC-managed IAM"
+  ],
+  "learn": "The message names the exact permission; map it to the smallest predefined role.",
+  "example": "ERROR: (gcloud.compute.instances.list) PERMISSION_DENIED: Required 'compute.instances.list' permission for 'projects/acme-prod'"
+ },
+ {
+  "id": "gcp-api-disabled",
+  "title": "GCP API not enabled",
+  "match": [
+   "SERVICE_DISABLED",
+   "API has not been used in project .* before or it is disabled"
+  ],
+  "cause": "The service API is disabled in the project.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "gcloud services list --enabled | grep <api>"
+  ],
+  "fix": [
+   "Enable the API via Terraform (google_project_service)"
+  ],
+  "prevent": [
+   "Manage enabled APIs in IaC"
+  ],
+  "learn": "New projects start with most APIs off.",
+  "example": "Cloud Run Admin API has not been used in project 123 before or it is disabled. SERVICE_DISABLED"
+ },
+ {
+  "id": "az-authz",
+  "title": "Azure identity lacks a role assignment",
+  "match": [
+   "AuthorizationFailed",
+   "does not have authorization to perform action",
+   "AuthorizationPermissionMismatch"
+  ],
+  "cause": "The principal has no RBAC role granting that action at that scope (data-plane needs data roles).",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "az account show",
+   "az role assignment list --assignee <id> --all -o table"
+  ],
+  "fix": [
+   "Assign the narrowest built-in role at the narrowest scope; data access needs data roles (e.g. Storage Blob Data Reader)"
+  ],
+  "prevent": [
+   "IaC-managed RBAC"
+  ],
+  "learn": "Owner/Contributor do not grant data-plane access to storage or Key Vault; that needs data roles.",
+  "example": "The client 'ci@contoso.com' with object id '...' does not have authorization to perform action 'Microsoft.Storage/storageAccounts/read' over scope '/subscriptions/.../resourceGroups/rg'"
+ },
+ {
+  "id": "az-login",
+  "title": "Azure login or token failure",
+  "match": [
+   "AADSTS\\d+",
+   "Please run 'az login'",
+   "DefaultAzureCredential failed"
+  ],
+  "cause": "No valid Entra token (expired, wrong tenant, or federated credential mismatch).",
+  "confidence": "medium",
+  "severity": "medium",
+  "check": [
+   "az account show"
+  ],
+  "fix": [
+   "Log in to the right tenant; fix the federated credential subject in CI"
+  ],
+  "prevent": [
+   "OIDC with exact subjects"
+  ],
+  "learn": "The AADSTS code identifies the reason; look it up before changing anything.",
+  "example": "AADSTS70043: The refresh token has expired due to inactivity."
+ },
+ {
+  "id": "cloud-quota",
+  "title": "Cloud quota or limit reached",
+  "match": [
+   "(Quota|LimitExceeded|QUOTA_EXCEEDED|QuotaExceeded|VcpuLimitExceeded|exceeded .* quota)"
+  ],
+  "cause": "The account/project/subscription hit a service quota.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "Check the quota page for the service and region"
+  ],
+  "fix": [
+   "Request an increase or clean up unused resources"
+  ],
+  "prevent": [
+   "Alert at 80% of key quotas"
+  ],
+  "learn": "Quotas are per region; a new region starts with low limits.",
+  "example": "Error: creating EC2 Instance: VcpuLimitExceeded: You have requested more vCPU capacity than your current vCPU limit of 32"
+ },
+ {
+  "id": "cloud-throttle",
+  "title": "Cloud API throttling",
+  "match": [
+   "ThrottlingException",
+   "Rate exceeded",
+   "RequestLimitExceeded",
+   "TooManyRequests"
+  ],
+  "cause": "Too many API calls in a short time.",
+  "confidence": "high",
+  "severity": "low",
+  "check": [
+   "Which tool is calling in a tight loop?"
+  ],
+  "fix": [
+   "Retry with backoff; reduce parallelism (terraform -parallelism=5)"
+  ],
+  "prevent": [
+   "Cache describe calls"
+  ],
+  "learn": "Throttling during big Terraform applies is common. Lower parallelism.",
+  "example": "ThrottlingException: Rate exceeded"
+ }
+]

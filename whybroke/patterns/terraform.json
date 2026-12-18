@@ -1,0 +1,212 @@
+[
+ {
+  "id": "tf-state-lock",
+  "title": "State is locked by another run",
+  "match": [
+   "Error acquiring the state lock",
+   "ConditionalCheckFailedException",
+   "state blob is already locked"
+  ],
+  "cause": "Another plan/apply holds the lock, or a crashed run left it behind.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "Read the lock info (Who/Created) in the error",
+   "Is a CI job still running?"
+  ],
+  "fix": [
+   "Wait for the other run; only force-unlock a lock you have confirmed is stale (human action)"
+  ],
+  "prevent": [
+   "CI concurrency groups per state"
+  ],
+  "learn": "Never force-unlock while the lock owner might still be running. That is how state gets corrupted.",
+  "example": "Error: Error acquiring the state lock\nLock Info:\n  ID: 6a1c...\n  Who: runner@ci"
+ },
+ {
+  "id": "tf-provider-auth",
+  "title": "Provider cannot authenticate",
+  "match": [
+   "No valid credential sources found",
+   "error configuring Terraform AWS Provider",
+   "could not find default credentials",
+   "Error building AzureRM Client",
+   "ExpiredToken"
+  ],
+  "cause": "No/expired credentials for the provider in this environment.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "whybroke checks identity: aws sts get-caller-identity / gcloud config list / az account show"
+  ],
+  "fix": [
+   "Log in or fix the CI OIDC role; check the profile/env vars"
+  ],
+  "prevent": [
+   "Use OIDC in CI, short-lived credentials locally"
+  ],
+  "learn": "Check which identity Terraform sees, not which one you think you configured.",
+  "example": "Error: No valid credential sources found for AWS Provider."
+ },
+ {
+  "id": "tf-provider-version",
+  "title": "Provider/Terraform version constraint conflict",
+  "match": [
+   "Failed to query available provider packages",
+   "does not match configured version constraint",
+   "Unsupported Terraform Core version",
+   "locked provider .* does not match"
+  ],
+  "cause": "Version constraints in modules and the lock file disagree.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "terraform version",
+   "cat .terraform.lock.hcl | grep -A2 <provider>"
+  ],
+  "fix": [
+   "Align constraints; run terraform init -upgrade deliberately and commit the lock file"
+  ],
+  "prevent": [
+   "Pin versions; update with Renovate"
+  ],
+  "learn": "A module pinning an old provider major blocks the whole root module.",
+  "example": "Error: Failed to query available provider packages\nlocked provider registry.terraform.io/hashicorp/aws 4.67.0 does not match configured version constraint >= 5.0"
+ },
+ {
+  "id": "tf-replace",
+  "title": "Plan will destroy and recreate a resource",
+  "match": [
+   "must be replaced",
+   "forces replacement",
+   "-/\\+ resource"
+  ],
+  "cause": "A changed argument is immutable, so Terraform will destroy then create the resource.",
+  "confidence": "high",
+  "severity": "critical",
+  "check": [
+   "Find the argument marked '# forces replacement' in the plan"
+  ],
+  "fix": [
+   "Revert that argument, use a `moved {}` block for renames, or plan a migration"
+  ],
+  "prevent": [
+   "prevent_destroy on stateful resources; policy check that blocks replace on databases"
+  ],
+  "learn": "On a database or bucket, 'forces replacement' means data loss. Stop and read which attribute triggers it.",
+  "example": "# aws_db_instance.main must be replaced\n-/+ resource \"aws_db_instance\" \"main\" {\n  ~ identifier = \"app\" -> \"app-v2\" # forces replacement"
+ },
+ {
+  "id": "tf-already-exists",
+  "title": "Resource already exists outside Terraform",
+  "match": [
+   "already exists",
+   "EntityAlreadyExists",
+   "BucketAlreadyOwnedByYou",
+   "A resource with the ID .* already exists"
+  ],
+  "cause": "The object was created manually or by another state.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "Search other states/consoles for the object"
+  ],
+  "fix": [
+   "Import it with an `import {}` block (reviewed in a PR) or rename"
+  ],
+  "prevent": [
+   "All changes through IaC; drift detection"
+  ],
+  "learn": "Prefer `import {}` blocks over CLI import so the import is reviewed in a plan.",
+  "example": "Error: creating S3 Bucket (logs): BucketAlreadyOwnedByYou"
+ },
+ {
+  "id": "tf-cycle",
+  "title": "Dependency cycle",
+  "match": [
+   "Error: Cycle:"
+  ],
+  "cause": "Resources reference each other in a loop.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "terraform graph | grep -i cycle"
+  ],
+  "fix": [
+   "Break the loop (separate rule resources, split modules)"
+  ],
+  "prevent": [
+   "Avoid inline rules referencing each other"
+  ],
+  "learn": "Security groups that reference each other inline are the classic cycle.",
+  "example": "Error: Cycle: aws_security_group.a, aws_security_group.b"
+ },
+ {
+  "id": "tf-invalid-ref",
+  "title": "Reference to undeclared or wrong attribute",
+  "match": [
+   "Reference to undeclared (resource|input variable|module)",
+   "Unsupported attribute",
+   "Invalid index"
+  ],
+  "cause": "The code references a name/attribute that does not exist (often after a rename or provider upgrade).",
+  "confidence": "high",
+  "severity": "low",
+  "check": [
+   "terraform validate"
+  ],
+  "fix": [
+   "Fix the reference; check the provider docs for the attribute"
+  ],
+  "prevent": [
+   "terraform validate + tflint in pre-commit"
+  ],
+  "learn": "Configuration-data defects are the most common IaC defect category.",
+  "example": "Error: Unsupported attribute\n  on main.tf line 12: This object has no argument, nested block, or exported attribute named \"arn_suffix\"."
+ },
+ {
+  "id": "tf-api-error",
+  "title": "Cloud API rejected the change during apply",
+  "match": [
+   "Error: (creating|updating|deleting) .*: (operation error|api error|googleapi: Error|StatusCode=)",
+   "InvalidParameterValue",
+   "googleapi: Error 400"
+  ],
+  "cause": "The provider sent a request the cloud rejected (invalid value, quota, policy, permission).",
+  "confidence": "medium",
+  "severity": "medium",
+  "check": [
+   "Read the API error code in the message"
+  ],
+  "fix": [
+   "Fix the argument the API names; check quotas/org policies"
+  ],
+  "prevent": [
+   "Validate with policy-as-code before apply"
+  ],
+  "learn": "Apply can fail after plan succeeds because plan cannot validate everything the API checks.",
+  "example": "Error: creating EC2 Instance: InvalidParameterValue: Value (t2.nano) for parameter instanceType is invalid."
+ },
+ {
+  "id": "tf-drift",
+  "title": "Resources changed outside Terraform (drift)",
+  "match": [
+   "Objects have changed outside of Terraform",
+   "has been deleted outside of Terraform"
+  ],
+  "cause": "Someone or something changed real infrastructure without Terraform.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "Read the 'changed outside' section of the plan"
+  ],
+  "fix": [
+   "Decide: bring code in line with reality, or let the plan restore the desired state"
+  ],
+  "prevent": [
+   "Nightly drift detection; restrict console write access"
+  ],
+  "learn": "Drift tells you about a process gap. Find out who changed it before overwriting it.",
+  "example": "Note: Objects have changed outside of Terraform"
+ }
+]

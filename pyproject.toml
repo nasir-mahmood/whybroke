@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "whybroke"
+version = "1.0.0"
+description = "Expert-level, read-only diagnosis for DevOps errors: CI/CD, Docker, Kubernetes, Helm/Argo, Terraform, cloud access, DNS, TLS, performance."
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Nasir Mahmood"}]
+requires-python = ">=3.9"
+keywords = ["devops", "sre", "kubernetes", "terraform", "troubleshooting", "claude", "ai"]
+
+[project.urls]
+Homepage = "https://github.com/nasir-mahmood/whybroke"
+
+[project.scripts]
+whybroke = "whybroke.cli:main"
+why = "whybroke.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["whybroke*"]
+
+[tool.setuptools.package-data]
+whybroke = ["playbooks/*.md", "patterns/*.json", "demo/*.log"]

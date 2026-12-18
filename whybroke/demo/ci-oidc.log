@@ -1,0 +1,6 @@
+Run aws-actions/configure-aws-credentials@v6
+  with:
+    role-to-assume: arn:aws:iam::111122223333:role/tf-apply-prod
+    aws-region: us-east-1
+Error: Could not assume role with OIDC: Not authorized to perform sts:AssumeRoleWithWebIdentity
+##[error]Process completed with exit code 1.

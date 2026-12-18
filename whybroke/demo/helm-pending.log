@@ -1,0 +1,6 @@
+$ helm upgrade --install web ./chart -n web
+Error: UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress
+$ helm history web -n web
+REVISION  STATUS           DESCRIPTION
+41        deployed         Upgrade complete
+42        pending-upgrade  Preparing upgrade

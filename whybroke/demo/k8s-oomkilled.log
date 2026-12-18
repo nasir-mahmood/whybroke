@@ -1,0 +1,15 @@
+$ kubectl describe pod checkout-6f9c7d8b9-x2j9k -n shop
+Containers:
+  checkout:
+    Image:          registry.example.com/checkout:2.14.0
+    State:          Waiting
+      Reason:       CrashLoopBackOff
+    Last State:     Terminated
+      Reason:       OOMKilled
+      Exit Code:    137
+    Restart Count:  14
+    Limits:
+      memory:  256Mi
+Events:
+  Normal   ScalingReplicaSet  42m  deployment-controller  Scaled up replica set checkout-6f9c7d8b9 to 3
+  Warning  BackOff            2m   kubelet  Back-off restarting failed container checkout

@@ -1,0 +1,5 @@
+{
+  "name": "whybroke",
+  "owner": {"name": "Nasir Mahmood", "url": "https://github.com/nasir-mahmood"},
+  "plugins": [{"name": "whybroke", "source": "./", "description": "Expert-level, read-only diagnosis for DevOps errors."}]
+}

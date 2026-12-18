@@ -1,0 +1,147 @@
+[
+ {
+  "id": "perf-cpu-throttle",
+  "title": "CPU throttling (CPU limit too low)",
+  "match": [
+   "nr_throttled",
+   "cpu throttl",
+   "CPUThrottlingHigh"
+  ],
+  "cause": "The container hits its CFS CPU quota and is paused each period, which adds latency even when node CPU is low.",
+  "confidence": "medium",
+  "severity": "high",
+  "check": [
+   "Check container_cpu_cfs_throttled_periods_total / CPUThrottlingHigh alert"
+  ],
+  "fix": [
+   "Raise or remove the CPU limit for latency-sensitive services; keep requests accurate"
+  ],
+  "prevent": [
+   "Alert on throttling ratio > 25%"
+  ],
+  "learn": "High latency with low CPU utilisation is the signature of throttling. Look at throttling, not utilisation.",
+  "example": "CPUThrottlingHigh: 64% throttling of CPU in namespace prod for container api"
+ },
+ {
+  "id": "perf-disk-full",
+  "title": "Disk or volume full",
+  "match": [
+   "No space left on device",
+   "disk full",
+   "ENOSPC",
+   "DiskPressure"
+  ],
+  "cause": "The filesystem (node, volume or container layer) is full.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "df -h (node/volume)",
+   "Find large dirs: logs, core dumps, images"
+  ],
+  "fix": [
+   "Free space safely (rotate logs, prune images), then expand the volume"
+  ],
+  "prevent": [
+   "Alert at 80% disk; log rotation; image GC thresholds"
+  ],
+  "learn": "USE method: check saturation of every resource. Disks fill slowly, then fail fast.",
+  "example": "write /var/lib/postgresql/data/pg_wal/xlogtemp.123: no space left on device"
+ },
+ {
+  "id": "perf-fd",
+  "title": "Too many open files",
+  "match": [
+   "too many open files",
+   "EMFILE"
+  ],
+  "cause": "The process hit its file-descriptor limit (connection leak or low ulimit).",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "ls /proc/<pid>/fd | wc -l",
+   "ulimit -n"
+  ],
+  "fix": [
+   "Fix the leak (close connections, pool them); raise the limit if usage is legitimate"
+  ],
+  "prevent": [
+   "Alert on fd usage"
+  ],
+  "learn": "A steadily growing fd count is a leak; raising the limit only delays it.",
+  "example": "accept tcp [::]:8080: accept4: too many open files"
+ },
+ {
+  "id": "perf-pool",
+  "title": "Connection pool exhausted",
+  "match": [
+   "(pool|connection) (exhausted|timeout)",
+   "too many (connections|clients)",
+   "remaining connection slots are reserved",
+   "Timeout waiting for connection from pool"
+  ],
+  "cause": "More concurrent requests than pool/DB connections; slow queries hold connections longer.",
+  "confidence": "medium",
+  "severity": "high",
+  "check": [
+   "DB: count connections by client",
+   "App: pool size x replicas vs DB max_connections"
+  ],
+  "fix": [
+   "Reduce per-pod pool size or add a pooler (PgBouncer); find the slow queries"
+  ],
+  "prevent": [
+   "Size pools from replicas x pool <= DB max"
+  ],
+  "learn": "Scaling pods up can make it worse: every replica opens its own pool.",
+  "example": "FATAL: remaining connection slots are reserved for non-replication superuser connections"
+ },
+ {
+  "id": "perf-latency",
+  "title": "Latency/SLO degradation",
+  "match": [
+   "p9[59]\\b.*(ms|s)\\b",
+   "latency (increased|high|spike)",
+   "SLO .*burn"
+  ],
+  "cause": "Requests got slower: saturation (CPU, memory, disk, pool), a slow dependency, or a recent change.",
+  "confidence": "low",
+  "severity": "medium",
+  "check": [
+   "RED: rate, errors, duration per service",
+   "USE: utilisation, saturation, errors per resource",
+   "What changed in the window?"
+  ],
+  "fix": [
+   "Mitigate first (roll back recent change, scale the saturated resource)"
+  ],
+  "prevent": [
+   "SLO-based alerts with error budgets"
+  ],
+  "learn": "Use RED to find which service is slow, then USE to find which resource is saturated.",
+  "example": "p99 latency increased from 180ms to 2.4s at 14:05"
+ },
+ {
+  "id": "perf-gc",
+  "title": "Long garbage collection pauses / heap pressure",
+  "match": [
+   "GC overhead limit exceeded",
+   "java.lang.OutOfMemoryError",
+   "JavaScript heap out of memory",
+   "Full GC"
+  ],
+  "cause": "The runtime heap is too small for the workload or there is a leak.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "Heap usage over time (sawtooth vs steady climb)"
+  ],
+  "fix": [
+   "Set heap relative to the container limit (e.g. -XX:MaxRAMPercentage); fix leaks"
+  ],
+  "prevent": [
+   "Alert on GC time ratio"
+  ],
+  "learn": "A runtime OOM inside the app is different from a Kubernetes OOMKill; both need the heap sized to the container.",
+  "example": "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory"
+ }
+]

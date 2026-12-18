@@ -1,0 +1,7 @@
+Terraform will perform the following actions:
+  # aws_db_instance.main must be replaced
+-/+ resource "aws_db_instance" "main" {
+      ~ identifier = "orders" -> "orders-v2" # forces replacement
+        engine     = "postgres"
+    }
+Plan: 1 to add, 0 to change, 1 to destroy.

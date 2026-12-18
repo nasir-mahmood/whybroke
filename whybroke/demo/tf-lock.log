@@ -1,0 +1,8 @@
+Error: Error acquiring the state lock
+Error message: operation error S3: PutObject, StatusCode: 412, PreconditionFailed
+Lock Info:
+  ID:        0b7e6f2c-1d1a-4a7e-9c11-2c3f9a1e0d55
+  Path:      acme-tfstate/envs/prod/terraform.tfstate
+  Operation: OperationTypeApply
+  Who:       runner@fv-az123-456
+  Created:   2026-12-18 06:12:44 UTC

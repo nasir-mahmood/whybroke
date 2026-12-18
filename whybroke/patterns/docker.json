@@ -1,0 +1,164 @@
+[
+ {
+  "id": "dk-copy-missing",
+  "title": "COPY source not found in build context",
+  "match": [
+   "failed to compute cache key: .*not found",
+   "COPY failed: .*no such file",
+   "\\\"/.*\\\": not found"
+  ],
+  "cause": "The file is outside the build context or excluded by .dockerignore.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "cat .dockerignore",
+   "Check the build context path in the build command"
+  ],
+  "fix": [
+   "Fix the path relative to the context, or un-ignore the file"
+  ],
+  "prevent": [
+   "Keep the context minimal and explicit"
+  ],
+  "learn": "Paths in COPY are relative to the build context, not to the Dockerfile.",
+  "example": "ERROR: failed to solve: failed to compute cache key: \"/app/dist\": not found"
+ },
+ {
+  "id": "dk-base-image",
+  "title": "Base image cannot be pulled",
+  "match": [
+   "failed to resolve source metadata for",
+   "pull access denied for",
+   "manifest for .* not found"
+  ],
+  "cause": "The FROM image/tag does not exist, is private, or the registry is unreachable.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "docker manifest inspect <base-image>"
+  ],
+  "fix": [
+   "Fix the tag; log in to the private registry"
+  ],
+  "prevent": [
+   "Pin base images by digest and mirror them"
+  ],
+  "learn": "A base tag removed upstream breaks every build at once.",
+  "example": "ERROR: failed to solve: node:16-alpine3.11: failed to resolve source metadata for docker.io/library/node:16-alpine3.11: not found"
+ },
+ {
+  "id": "dk-run-failed",
+  "title": "A RUN step failed during build",
+  "match": [
+   "did not complete successfully: exit code: \\d+",
+   "returned a non-zero code: \\d+"
+  ],
+  "cause": "A command inside RUN failed (package install, compile, network).",
+  "confidence": "low",
+  "severity": "medium",
+  "check": [
+   "Read the lines just above the failure"
+  ],
+  "fix": [
+   "Fix the failing command; pin package versions"
+  ],
+  "prevent": [
+   "Combine apt-get update && install in one RUN; pin versions"
+  ],
+  "learn": "The exit code belongs to the RUN command; the cause is printed just before it.",
+  "example": "ERROR: process \"/bin/sh -c npm ci\" did not complete successfully: exit code: 1"
+ },
+ {
+  "id": "dk-apt-stale",
+  "title": "Package index stale or repository removed",
+  "match": [
+   "Unable to locate package",
+   "404\\s+Not Found .*(deb|archive)",
+   "Release file .* is not valid yet",
+   "does not have a Release file"
+  ],
+  "cause": "apt index is cached in an old layer, or the distro repo moved (EOL release).",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "Check the base image OS version (EOL?)"
+  ],
+  "fix": [
+   "Run apt-get update in the same RUN as install; move to a supported base image"
+  ],
+  "prevent": [
+   "Rebuild images regularly"
+  ],
+  "learn": "Layer caching makes `apt-get update` in a separate RUN go stale.",
+  "example": "E: Unable to locate package libssl1.1"
+ },
+ {
+  "id": "dk-permission",
+  "title": "Permission denied inside the container",
+  "match": [
+   "permission denied.*(docker.sock|/var/run)",
+   "EACCES",
+   "Permission denied"
+  ],
+  "cause": "Non-root user lacks access to a file/port, or the Docker socket is not accessible.",
+  "confidence": "low",
+  "severity": "medium",
+  "check": [
+   "Which user runs the process (USER in Dockerfile)?",
+   "ls -l on the path"
+  ],
+  "fix": [
+   "chown files at build time; use ports > 1024 for non-root"
+  ],
+  "prevent": [
+   "Run as non-root by design, set ownership in the Dockerfile"
+  ],
+  "learn": "Ports below 1024 need root or the NET_BIND_SERVICE capability.",
+  "example": "Error: listen EACCES: permission denied 0.0.0.0:80"
+ },
+ {
+  "id": "dk-platform",
+  "title": "Image platform does not match host",
+  "match": [
+   "requested image's platform \\(.*\\) does not match",
+   "no matching manifest for linux/"
+  ],
+  "cause": "The image has no variant for this CPU architecture.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "docker manifest inspect <image>"
+  ],
+  "fix": [
+   "Build with --platform or use a multi-arch base"
+  ],
+  "prevent": [
+   "buildx multi-platform builds in CI"
+  ],
+  "learn": "Apple Silicon laptops build arm64 by default.",
+  "example": "WARNING: The requested image's platform (linux/arm64) does not match the detected host platform (linux/amd64)"
+ },
+ {
+  "id": "dk-exited",
+  "title": "Container exited immediately",
+  "match": [
+   "exited with code \\d+",
+   "Exited \\(\\d+\\)"
+  ],
+  "cause": "The main process ended (crash, missing env, or a command that runs in the background and returns).",
+  "confidence": "low",
+  "severity": "medium",
+  "check": [
+   "docker logs <container>",
+   "docker inspect <container> --format '{{.State}}'"
+  ],
+  "fix": [
+   "Fix the startup error; run the main process in the foreground"
+  ],
+  "prevent": [
+   "Healthcheck + clear entrypoint"
+  ],
+  "learn": "Exit 0 right away often means the process daemonized; exit 1 means it crashed.",
+  "example": "api-1 exited with code 1"
+ }
+]

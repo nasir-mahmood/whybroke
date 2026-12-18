@@ -1,0 +1,1 @@
+ERROR: (AuthorizationFailed) The client 'deploy@contoso.com' with object id '7d1c...' does not have authorization to perform action 'Microsoft.Storage/storageAccounts/listKeys/action' over scope '/subscriptions/0000/resourceGroups/rg-data/providers/Microsoft.Storage/storageAccounts/stdata01' or the scope is invalid.

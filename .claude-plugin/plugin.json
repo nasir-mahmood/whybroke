@@ -1,0 +1,9 @@
+{
+  "name": "whybroke",
+  "version": "1.0.0",
+  "description": "Expert-level, read-only diagnosis for DevOps errors (CI/CD, Docker, Kubernetes, Helm/Argo CD, Terraform, cloud access, DNS, TLS, performance).",
+  "author": {"name": "Nasir Mahmood", "url": "https://github.com/nasir-mahmood"},
+  "homepage": "https://github.com/nasir-mahmood/whybroke",
+  "license": "MIT",
+  "keywords": ["devops", "sre", "kubernetes", "terraform", "troubleshooting"]
+}

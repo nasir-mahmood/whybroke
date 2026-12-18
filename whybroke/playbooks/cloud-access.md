@@ -1,0 +1,6 @@
+# Cloud access and limits (AWS, Azure, GCP)
+Order of checks: **who am I?** (`aws sts get-caller-identity`, `gcloud config list`, `az account show`) → which action/permission and resource does the error name → is there an allow at that scope → is there an explicit deny / SCP / permission boundary / org policy / Azure deny assignment / VPC Service Controls → is it data plane vs control plane → is the credential expired?
+Hidden causes: the tool uses a different profile/project/subscription than you think; CI OIDC subject mismatch (branch vs `environment:` vs PR); AWS SCPs and permission boundaries overriding allows; resource policies (S3 bucket, KMS key) also required; Azure Owner/Contributor lack data-plane rights (Storage/Key Vault data roles); GCP APIs disabled in new projects; regional quotas; session duration shorter than the job.
+Blast radius: never fix with wildcard permissions or Owner; grant the smallest action at the smallest scope.
+Prevent: IAM in IaC with policy validation (Access Analyzer / Policy Troubleshooter), OIDC with exact subjects, quota alerts at 80%.
+Read-only commands: identity commands above; `aws iam simulate-principal-policy`, `gcloud projects get-iam-policy`, `az role assignment list --assignee <id> --all`.

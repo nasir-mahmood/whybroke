@@ -1,0 +1,162 @@
+[
+ {
+  "id": "helm-pending",
+  "title": "Helm release stuck in a pending state",
+  "match": [
+   "another operation \\(install/upgrade/rollback\\) is in progress",
+   "STATUS: pending-(install|upgrade|rollback)"
+  ],
+  "cause": "A previous Helm operation was interrupted and left the release locked.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "helm history <release> -n <ns>",
+   "helm status <release> -n <ns>"
+  ],
+  "fix": [
+   "Roll back to the last deployed revision (helm rollback) after confirming nothing is still running"
+  ],
+  "prevent": [
+   "Use --atomic --timeout in CI so failures roll back cleanly"
+  ],
+  "learn": "Interrupted CI jobs leave releases pending; `helm history` shows the last good revision.",
+  "example": "Error: UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress"
+ },
+ {
+  "id": "helm-ownership",
+  "title": "Resource exists but is not owned by this release",
+  "match": [
+   "invalid ownership metadata",
+   "exists and cannot be imported into the current release"
+  ],
+  "cause": "The object was created outside Helm or by another release.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "kubectl get <kind> <name> -n <ns> -o yaml | grep -A3 annotations"
+  ],
+  "fix": [
+   "Adopt it by adding meta.helm.sh/release-name/namespace annotations and the managed-by label, or delete it in a maintenance window"
+  ],
+  "prevent": [
+   "Never mix kubectl apply and Helm for the same objects"
+  ],
+  "learn": "Ownership errors mean two tools manage one object. Pick one owner.",
+  "example": "Error: rendered manifests contain a resource that already exists. Unable to continue with install: ConfigMap \"app\" in namespace \"prod\" exists and cannot be imported into the current release: invalid ownership metadata"
+ },
+ {
+  "id": "helm-template",
+  "title": "Chart template fails to render",
+  "match": [
+   "error converting YAML to JSON",
+   "template: .*: executing .* at <.*>:",
+   "parse error at \\(.*\\)"
+  ],
+  "cause": "A template or values file produces invalid YAML (indentation, nil value, wrong type).",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "helm template <chart> -f values.yaml --debug"
+  ],
+  "fix": [
+   "Fix the template line reported; use `required` and `default` for values"
+  ],
+  "prevent": [
+   "helm lint + helm template + kubeconform in CI"
+  ],
+  "learn": "The line in the error refers to the rendered output; `--debug` shows the broken manifest.",
+  "example": "Error: YAML parse error on app/templates/deploy.yaml: error converting YAML to JSON: yaml: line 24: mapping values are not allowed in this context"
+ },
+ {
+  "id": "helm-timeout",
+  "title": "Helm waited for resources that never became ready",
+  "match": [
+   "timed out waiting for the condition",
+   "context deadline exceeded.*helm"
+  ],
+  "cause": "Helm's --wait timed out; the real error is in the pods/jobs it was waiting for.",
+  "confidence": "medium",
+  "severity": "high",
+  "check": [
+   "kubectl get pods -n <ns>",
+   "kubectl describe pod <failing-pod>"
+  ],
+  "fix": [
+   "Diagnose the unready pod (often CrashLoop/ImagePull/Pending) and redeploy"
+  ],
+  "prevent": [
+   "--atomic so a timeout rolls back automatically"
+  ],
+  "learn": "Helm timeouts are never the root cause. Look one level down.",
+  "example": "Error: UPGRADE FAILED: timed out waiting for the condition"
+ },
+ {
+  "id": "argo-outofsync-drift",
+  "title": "Argo CD app out of sync because of drift or ignored fields",
+  "match": [
+   "OutOfSync",
+   "ComparisonError"
+  ],
+  "cause": "Live state differs from Git: manual edits, controllers mutating fields, or defaulted fields not ignored.",
+  "confidence": "medium",
+  "severity": "medium",
+  "check": [
+   "argocd app diff <app> (read-only)",
+   "kubectl get application <app> -n argocd -o yaml | grep -A20 status"
+  ],
+  "fix": [
+   "Revert the manual change in-cluster via Git, or add ignoreDifferences for controller-managed fields"
+  ],
+  "prevent": [
+   "Enable self-heal; block manual kubectl in prod"
+  ],
+  "learn": "Constant OutOfSync with no Git change usually means an HPA or webhook rewrites a field you also set.",
+  "example": "sync status: OutOfSync\nhealth: Healthy\nComparisonError: failed to compare"
+ },
+ {
+  "id": "argo-sync-failed",
+  "title": "Argo CD sync failed",
+  "match": [
+   "SyncFailed",
+   "one or more objects failed to apply",
+   "one or more synchronization tasks are not valid"
+  ],
+  "cause": "An object in the app was rejected by the API server (schema, CRD order, admission webhook, RBAC).",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "kubectl get application <app> -n argocd -o jsonpath='{.status.operationState.message}'"
+  ],
+  "fix": [
+   "Fix the rejected object; use sync waves so CRDs/namespaces apply first"
+  ],
+  "prevent": [
+   "Validate manifests in CI with the target cluster's schemas"
+  ],
+  "learn": "The operationState message names the exact object that failed. Start there.",
+  "example": "Operation: Sync\nPhase: Failed\nMessage: one or more objects failed to apply, reason: CustomResourceDefinition not found"
+ },
+ {
+  "id": "argo-repo",
+  "title": "Argo CD cannot read the Git repository",
+  "match": [
+   "repository not found",
+   "authentication required",
+   "rpc error: .*Unknown desc = .*git"
+  ],
+  "cause": "Repo URL, credentials or deploy key are wrong or expired.",
+  "confidence": "medium",
+  "severity": "high",
+  "check": [
+   "argocd repo list (read-only)"
+  ],
+  "fix": [
+   "Rotate/fix the repo credential in Argo CD"
+  ],
+  "prevent": [
+   "Alert on repo connection status"
+  ],
+  "learn": "If every app breaks at once, it is credentials or the repo server, not your manifests.",
+  "example": "rpc error: code = Unknown desc = authentication required: Repository not found."
+ }
+]

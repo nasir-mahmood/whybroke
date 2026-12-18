@@ -1,0 +1,32 @@
+name: whybroke
+description: Expert-level, read-only diagnosis of a failed workflow run, posted as a PR comment or job summary.
+branding: {icon: search, color: orange}
+inputs:
+  run-id: {description: "Failed run id (default: the triggering workflow_run)", required: false, default: ""}
+  anthropic-api-key: {description: "Optional. Enables AI diagnosis; without it whybroke uses its pattern library only.", required: false, default: ""}
+  comment: {description: "Comment on the associated PR (true/false)", required: false, default: "true"}
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: pip install --quiet "${{ github.action_path }}"
+    - shell: bash
+      if: inputs.anthropic-api-key != ''
+      run: npm install -g @anthropic-ai/claude-code >/dev/null 2>&1
+    - id: diag
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        ANTHROPIC_API_KEY: ${{ inputs.anthropic-api-key }}
+        RUN_ID: ${{ inputs.run-id || github.event.workflow_run.id }}
+      run: |
+        set -euo pipefail
+        OFFLINE=$([ -z "$ANTHROPIC_API_KEY" ] && echo --offline || true)
+        whybroke --ci "$RUN_ID" --repo "$GITHUB_REPOSITORY" --format markdown $OFFLINE > whybroke.md || true
+        cat whybroke.md >> "$GITHUB_STEP_SUMMARY"
+    - shell: bash
+      if: inputs.comment == 'true' && github.event.workflow_run.pull_requests[0].number
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.workflow_run.pull_requests[0].number }}
+      run: gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file whybroke.md

@@ -1,0 +1,48 @@
+[
+ {
+  "id": "chg-recent-deploy",
+  "title": "Problem started right after a deploy",
+  "match": [
+   "Scaled up replica set",
+   "rollout .* (successfully|progressing)",
+   "Successfully pulled image .*:(?!latest)"
+  ],
+  "cause": "Roughly 70% of outages follow a change; a deploy in the incident window is the first suspect.",
+  "confidence": "medium",
+  "severity": "high",
+  "check": [
+   "kubectl rollout history deploy/<name> -n <ns>",
+   "Compare the failing time with the deploy time"
+  ],
+  "fix": [
+   "If impact is ongoing, roll back first (kubectl rollout undo) and investigate after"
+  ],
+  "prevent": [
+   "Progressive delivery (canary) with automated rollback on SLO burn"
+  ],
+  "learn": "Experts ask 'what changed?' before reading a single stack trace.",
+  "example": "Normal  ScalingReplicaSet  Scaled up replica set api-7d4b8c6f5 to 3"
+ },
+ {
+  "id": "chg-latest-tag",
+  "title": "Mutable image tag (`:latest`) makes changes invisible",
+  "match": [
+   "image:\\s*\\S+:latest\\b",
+   "Pulling image \\\"\\S+:latest\\\""
+  ],
+  "cause": "A mutable tag means the running code can change without a deploy record.",
+  "confidence": "medium",
+  "severity": "medium",
+  "check": [
+   "kubectl get pods -o jsonpath='{..imageID}'"
+  ],
+  "fix": [
+   "Pin images by version or digest"
+  ],
+  "prevent": [
+   "Admission policy rejecting :latest in prod"
+  ],
+  "learn": "With :latest, two pods of the same Deployment can run different code.",
+  "example": "image: registry.example.com/api:latest"
+ }
+]

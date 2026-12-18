@@ -1,0 +1,97 @@
+[
+ {
+  "id": "tls-expired",
+  "title": "Certificate expired",
+  "match": [
+   "certificate has expired",
+   "x509: certificate has expired or is not yet valid",
+   "CERT_HAS_EXPIRED",
+   "SSL certificate problem: certificate has expired"
+  ],
+  "cause": "The server (or client) certificate is past its notAfter date. Expired certificates caused outages at about a third of organizations last year.",
+  "confidence": "high",
+  "severity": "critical",
+  "check": [
+   "openssl s_client -connect <host>:443 -servername <host> </dev/null | openssl x509 -noout -dates"
+  ],
+  "fix": [
+   "Renew and deploy the certificate; restart anything that caches it"
+  ],
+  "prevent": [
+   "Automate renewal (cert-manager/ACME) and alert at 21 days to expiry"
+  ],
+  "learn": "With certificate lifetimes shrinking, manual renewal will fail more often. Automate and monitor expiry.",
+  "example": "x509: certificate has expired or is not yet valid: current time 2026-12-18T10:00:00Z is after 2026-12-17T23:59:59Z"
+ },
+ {
+  "id": "tls-unknown-ca",
+  "title": "Certificate signed by unknown authority",
+  "match": [
+   "certificate signed by unknown authority",
+   "unable to get local issuer certificate",
+   "self.signed certificate",
+   "UNABLE_TO_VERIFY_LEAF_SIGNATURE"
+  ],
+  "cause": "Missing intermediate chain on the server, or the client lacks the (private) CA.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "openssl s_client -connect <host>:443 -servername <host> -showcerts (count the certs in the chain)"
+  ],
+  "fix": [
+   "Serve the full chain (leaf + intermediates); add the private CA to the client trust store"
+  ],
+  "prevent": [
+   "Chain check in monitoring"
+  ],
+  "learn": "Browsers often hide a missing intermediate; curl and Go clients do not.",
+  "example": "x509: certificate signed by unknown authority"
+ },
+ {
+  "id": "tls-name",
+  "title": "Certificate name mismatch",
+  "match": [
+   "certificate is valid for .*, not ",
+   "doesn't match any of the subject alternative names",
+   "Hostname/IP does not match certificate"
+  ],
+  "cause": "The hostname used is not in the certificate's SANs.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "openssl x509 -noout -ext subjectAltName (from the served cert)"
+  ],
+  "fix": [
+   "Use a hostname in the SAN list or reissue with the right SANs"
+  ],
+  "prevent": [
+   "Certificates generated from the same list as DNS records"
+  ],
+  "learn": "Check which certificate is actually served: SNI or a default backend often serves the wrong one.",
+  "example": "x509: certificate is valid for *.example.com, not api.internal.example.net"
+ },
+ {
+  "id": "tls-handshake",
+  "title": "TLS handshake failure (protocol/cipher/SNI)",
+  "match": [
+   "handshake failure",
+   "tls: protocol version not supported",
+   "no shared cipher",
+   "wrong version number"
+  ],
+  "cause": "Client and server share no protocol/cipher, SNI is missing, or plain HTTP is being spoken to a TLS port.",
+  "confidence": "medium",
+  "severity": "medium",
+  "check": [
+   "openssl s_client -connect <host>:<port> -servername <host> -tls1_2"
+  ],
+  "fix": [
+   "Align TLS versions; send SNI; use https on TLS ports"
+  ],
+  "prevent": [
+   "TLS policy as code"
+  ],
+  "learn": "'wrong version number' usually means TLS sent to a plain-HTTP port (or the reverse).",
+  "example": "SSL routines:ssl3_get_record:wrong version number"
+ }
+]

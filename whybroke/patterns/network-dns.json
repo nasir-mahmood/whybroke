@@ -1,0 +1,149 @@
+[
+ {
+  "id": "net-nxdomain",
+  "title": "Name does not resolve",
+  "match": [
+   "no such host",
+   "NXDOMAIN",
+   "Name or service not known",
+   "Could not resolve host",
+   "getaddrinfo ENOTFOUND"
+  ],
+  "cause": "The hostname does not exist in the resolver used (typo, wrong namespace/search domain, missing record, private zone not linked).",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "dig <host> (and from inside the pod: nslookup <host>)",
+   "Is it a cluster name? use <svc>.<ns>.svc.cluster.local"
+  ],
+  "fix": [
+   "Fix the record or the name; link the private DNS zone to the network"
+  ],
+  "prevent": [
+   "Monitor DNS records you depend on"
+  ],
+  "learn": "In Kubernetes, short names resolve only within the same namespace. Cross-namespace needs <svc>.<ns>.",
+  "example": "dial tcp: lookup api.payments on 10.96.0.10:53: no such host"
+ },
+ {
+  "id": "net-dns-timeout",
+  "title": "DNS timeouts or intermittent resolution",
+  "match": [
+   "i/o timeout.*:53",
+   "SERVFAIL",
+   "read udp .*:53: i/o timeout",
+   "Temporary failure in name resolution"
+  ],
+  "cause": "Resolver overloaded (CoreDNS saturation, conntrack races, ndots:5 query amplification).",
+  "confidence": "medium",
+  "severity": "high",
+  "check": [
+   "kubectl -n kube-system top pods -l k8s-app=kube-dns",
+   "kubectl -n kube-system logs -l k8s-app=kube-dns --tail=100"
+  ],
+  "fix": [
+   "Scale CoreDNS / enable NodeLocal DNSCache; use FQDNs with a trailing dot for hot external names"
+  ],
+  "prevent": [
+   "Alert on CoreDNS latency and errors"
+  ],
+  "learn": "ndots:5 turns one external lookup into several. Intermittent DNS in Kubernetes is a capacity problem until proven otherwise.",
+  "example": "read udp 10.1.2.3:44321->10.96.0.10:53: i/o timeout"
+ },
+ {
+  "id": "net-refused",
+  "title": "Connection refused",
+  "match": [
+   "connection refused",
+   "ECONNREFUSED"
+  ],
+  "cause": "Something answered, but nothing listens on that port (service down, wrong port, app bound to 127.0.0.1).",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "kubectl get endpoints <svc>",
+   "Check the app's listen address/port vs Service targetPort"
+  ],
+  "fix": [
+   "Fix the port mapping or bind to 0.0.0.0"
+  ],
+  "prevent": [
+   "Contract tests on ports"
+  ],
+  "learn": "Refused is fast and means 'nothing listening'; a timeout means packets are dropped somewhere.",
+  "example": "dial tcp 10.0.3.7:8080: connect: connection refused"
+ },
+ {
+  "id": "net-timeout",
+  "title": "Connection timeout",
+  "match": [
+   "(connection|connect) timed out",
+   "dial tcp .*: i/o timeout",
+   "ETIMEDOUT",
+   "context deadline exceeded"
+  ],
+  "cause": "Packets are dropped: security group/NSG/firewall, NetworkPolicy, route, or the target is overloaded.",
+  "confidence": "medium",
+  "severity": "high",
+  "check": [
+   "Check security groups/NSG/firewall + NetworkPolicy between source and target",
+   "Test from the source network (same pod/subnet)"
+  ],
+  "fix": [
+   "Open the exact port from the exact source"
+  ],
+  "prevent": [
+   "Document flows; test connectivity in CI for critical paths"
+  ],
+  "learn": "Timeout vs refused tells you where to look: timeouts are network/policy, refused is the service.",
+  "example": "dial tcp 10.20.1.15:5432: i/o timeout"
+ },
+ {
+  "id": "net-reset",
+  "title": "Connection reset by peer",
+  "match": [
+   "connection reset by peer",
+   "ECONNRESET",
+   "broken pipe"
+  ],
+  "cause": "The other side or a middlebox closed the connection (idle timeout, LB timeout, server crash, MTU).",
+  "confidence": "low",
+  "severity": "medium",
+  "check": [
+   "Compare client and load balancer idle timeouts"
+  ],
+  "fix": [
+   "Align keep-alive below the LB idle timeout; retry idempotent calls"
+  ],
+  "prevent": [
+   "Connection pool max-idle < LB timeout"
+  ],
+  "learn": "Resets at a fixed interval (e.g. 350 s, 60 s) point to a load balancer or NAT idle timeout.",
+  "example": "read tcp 10.0.1.4:51234->10.0.2.9:443: read: connection reset by peer"
+ },
+ {
+  "id": "net-502-504",
+  "title": "Load balancer 502/503/504",
+  "match": [
+   "\\b502 Bad Gateway\\b",
+   "\\b504 Gateway Time-?out\\b",
+   "\\b503 Service (Temporarily )?Unavailable\\b",
+   "upstream connect error"
+  ],
+  "cause": "The LB/ingress could not get a healthy response from backends (none healthy, timeout, protocol mismatch).",
+  "confidence": "medium",
+  "severity": "high",
+  "check": [
+   "Check target/backend health in the LB",
+   "kubectl get endpoints for the ingress backend"
+  ],
+  "fix": [
+   "Fix backend health checks/ports; raise timeouts only if requests are legitimately slow"
+  ],
+  "prevent": [
+   "Alert on unhealthy target count"
+  ],
+  "learn": "502 = bad response from backend, 503 = no healthy backend, 504 = backend too slow.",
+  "example": "upstream connect error or disconnect/reset before headers. reset reason: connection failure"
+ }
+]

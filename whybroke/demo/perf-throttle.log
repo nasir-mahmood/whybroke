@@ -1,0 +1,2 @@
+ALERT CPUThrottlingHigh: 71% throttling of CPU in namespace prod for container search in pod search-7b9-xk2
+p99 latency increased from 140ms to 1.9s at 14:05; node CPU utilisation 31%

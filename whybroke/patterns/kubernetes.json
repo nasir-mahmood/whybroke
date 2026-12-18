@@ -1,0 +1,358 @@
+[
+ {
+  "id": "k8s-oomkilled",
+  "title": "Container killed for exceeding its memory limit",
+  "match": [
+   "OOMKilled",
+   "exit code:?\\s*137",
+   "Reason:\\s*OOMKilled"
+  ],
+  "cause": "The container used more memory than resources.limits.memory, so the kernel killed it.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "kubectl describe pod <pod> | grep -A3 'Last State'",
+   "kubectl top pod <pod> --containers"
+  ],
+  "fix": [
+   "Compare real peak usage to the limit; raise the limit or fix the leak",
+   "If it started after a deploy, diff the release (leak/regression) before raising limits"
+  ],
+  "prevent": [
+   "Alert on container memory > 85% of limit",
+   "Set requests close to real usage (VPA recommendations)"
+  ],
+  "learn": "Exit 137 = SIGKILL; with Reason OOMKilled it is the memory limit, not the app crashing. Check whether usage grew after a release.",
+  "example": "Last State: Terminated\n  Reason: OOMKilled\n  Exit Code: 137"
+ },
+ {
+  "id": "k8s-crashloop",
+  "title": "Container keeps crashing on start",
+  "match": [
+   "CrashLoopBackOff",
+   "Back-off restarting failed container"
+  ],
+  "cause": "The process exits soon after start (bad config, missing env/secret, failing migration, or wrong command).",
+  "confidence": "medium",
+  "severity": "high",
+  "check": [
+   "kubectl logs <pod> --previous",
+   "kubectl describe pod <pod> (Exit Code, Last State)"
+  ],
+  "fix": [
+   "Read the previous container's last log lines; fix the config/env/command they point to"
+  ],
+  "prevent": [
+   "Readiness gates + config validation in CI",
+   "Smoke test the image with the same env before deploy"
+  ],
+  "learn": "CrashLoopBackOff is a symptom. The cause is in `logs --previous` and the exit code, not in the current logs.",
+  "example": "Warning  BackOff  kubelet  Back-off restarting failed container\nSTATUS: CrashLoopBackOff"
+ },
+ {
+  "id": "k8s-imagepull-notfound",
+  "title": "Image tag or repository does not exist",
+  "match": [
+   "manifest (for .*)?unknown",
+   "not found: manifest",
+   "repository .* not found"
+  ],
+  "cause": "The image reference (registry/repo:tag) is wrong or the tag was never pushed.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "kubectl describe pod <pod> | grep -i image",
+   "docker manifest inspect <image>"
+  ],
+  "fix": [
+   "Fix the tag in the manifest/values, or push the missing tag"
+  ],
+  "prevent": [
+   "Pin images by digest; CI verifies the image exists before deploy"
+  ],
+  "learn": "ImagePullBackOff splits into not-found, auth, and network. The event message tells which.",
+  "example": "Failed to pull image \"api:1.4.3\": rpc error: code = NotFound desc = failed to pull and unpack image: manifest unknown"
+ },
+ {
+  "id": "k8s-imagepull-auth",
+  "title": "Registry refused to authenticate the node",
+  "match": [
+   "(pull access denied|unauthorized: authentication required|401 Unauthorized|denied: requested access)"
+  ],
+  "cause": "Missing or wrong imagePullSecret, or the node/IAM identity cannot read the registry.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "kubectl get pod <pod> -o jsonpath='{.spec.imagePullSecrets}'",
+   "Check node role / workload identity permissions on the registry"
+  ],
+  "fix": [
+   "Add/refresh the imagePullSecret or grant the node identity pull rights (ECR/ACR/Artifact Registry reader)"
+  ],
+  "prevent": [
+   "Use workload identity instead of static pull secrets",
+   "Alert on ImagePullBackOff events"
+  ],
+  "learn": "If only new nodes fail, suspect node identity; if all fail after a rotation, suspect the pull secret.",
+  "example": "Failed to pull image \"reg.example.com/api:2\": pull access denied, repository does not exist or may require authorization"
+ },
+ {
+  "id": "k8s-pending-resources",
+  "title": "Pod cannot be scheduled: not enough CPU or memory",
+  "match": [
+   "FailedScheduling.*Insufficient (cpu|memory)",
+   "Insufficient (cpu|memory)"
+  ],
+  "cause": "No node has enough unrequested CPU/memory for the pod's requests.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "kubectl describe pod <pod> (Events)",
+   "kubectl describe nodes | grep -A5 'Allocated resources'"
+  ],
+  "fix": [
+   "Lower over-sized requests, or add capacity (cluster autoscaler / node pool)"
+  ],
+  "prevent": [
+   "Right-size requests from real usage",
+   "Alert on pending pods > 5 min"
+  ],
+  "learn": "Scheduling uses requests, not real usage. Over-requested pods block the cluster even when nodes look idle.",
+  "example": "Warning  FailedScheduling  0/6 nodes are available: 6 Insufficient memory."
+ },
+ {
+  "id": "k8s-pending-taint",
+  "title": "Pod cannot be scheduled: taints, node selectors or affinity",
+  "match": [
+   "had untolerated taint",
+   "didn't match Pod's node affinity",
+   "node\\(s\\) didn't match node selector"
+  ],
+  "cause": "The pod's nodeSelector/affinity/tolerations exclude every node.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "kubectl get pod <pod> -o yaml | grep -A10 -E 'nodeSelector|affinity|tolerations'",
+   "kubectl get nodes --show-labels"
+  ],
+  "fix": [
+   "Align labels/tolerations with the target node pool"
+  ],
+  "prevent": [
+   "Template node placement in one Helm helper; test with kubeconform/policy"
+  ],
+  "learn": "Read the FailedScheduling message literally: it lists why each node was rejected.",
+  "example": "0/4 nodes are available: 4 node(s) had untolerated taint {dedicated: gpu}."
+ },
+ {
+  "id": "k8s-pending-pvc",
+  "title": "Pod waiting for a volume",
+  "match": [
+   "unbound immediate PersistentVolumeClaims",
+   "waiting for a volume to be created",
+   "volume node affinity conflict"
+  ],
+  "cause": "The PVC has no matching StorageClass/PV, or the volume is in another zone than the node.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "kubectl get pvc -n <ns>",
+   "kubectl describe pvc <pvc>"
+  ],
+  "fix": [
+   "Fix the storageClassName, or use WaitForFirstConsumer binding so volumes follow the pod's zone"
+  ],
+  "prevent": [
+   "Use volumeBindingMode: WaitForFirstConsumer",
+   "Alert on Pending PVCs"
+  ],
+  "learn": "'Volume node affinity conflict' means zone mismatch: the disk lives in one AZ, the pod was placed in another.",
+  "example": "pod has unbound immediate PersistentVolumeClaims"
+ },
+ {
+  "id": "k8s-probe-fail",
+  "title": "Liveness/readiness probe failing",
+  "match": [
+   "(Liveness|Readiness|Startup) probe failed"
+  ],
+  "cause": "The probe endpoint is slow/wrong, or the app needs longer to start than the probe allows.",
+  "confidence": "medium",
+  "severity": "high",
+  "check": [
+   "kubectl describe pod <pod> (probe config + events)",
+   "kubectl logs <pod> around restart time"
+  ],
+  "fix": [
+   "Use a startupProbe for slow boots; make liveness check only the process, not dependencies"
+  ],
+  "prevent": [
+   "Liveness must not depend on downstream services",
+   "Load-test probe endpoints"
+  ],
+  "learn": "A liveness probe that checks the database turns a DB blip into a restart storm across every pod.",
+  "example": "Warning  Unhealthy  Liveness probe failed: Get \"http://10.0.1.5:8080/healthz\": context deadline exceeded"
+ },
+ {
+  "id": "k8s-config-missing",
+  "title": "Missing ConfigMap, Secret or key",
+  "match": [
+   "configmap .* not found",
+   "secret .* not found",
+   "couldn't find key .* in (ConfigMap|Secret)",
+   "CreateContainerConfigError"
+  ],
+  "cause": "The pod references a ConfigMap/Secret (or key) that does not exist in its namespace.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "kubectl get cm,secret -n <ns>",
+   "kubectl describe pod <pod> | grep -i -A2 'env\\|mount'"
+  ],
+  "fix": [
+   "Create the object in the same namespace or fix the reference name/key"
+  ],
+  "prevent": [
+   "Deploy config before workloads (Helm hooks / Argo sync waves)"
+  ],
+  "learn": "Entity-referencing errors are the most common Kubernetes config defect: names, keys and namespaces must match exactly.",
+  "example": "Error: couldn't find key DB_URL in Secret prod/api-secrets\nCreateContainerConfigError"
+ },
+ {
+  "id": "k8s-exec-format",
+  "title": "Image built for the wrong CPU architecture",
+  "match": [
+   "exec format error"
+  ],
+  "cause": "The image was built for a different architecture (e.g. arm64 on amd64 nodes).",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "docker manifest inspect <image> | grep architecture",
+   "kubectl get nodes -L kubernetes.io/arch"
+  ],
+  "fix": [
+   "Build multi-arch images (docker buildx --platform linux/amd64,linux/arm64)"
+  ],
+  "prevent": [
+   "CI builds and verifies the platforms you run"
+  ],
+  "learn": "Common after building on an Apple Silicon laptop and deploying to amd64 nodes.",
+  "example": "exec /usr/local/bin/app: exec format error"
+ },
+ {
+  "id": "k8s-evicted",
+  "title": "Pod evicted by node pressure",
+  "match": [
+   "The node was low on resource: (memory|ephemeral-storage)",
+   "Evicted"
+  ],
+  "cause": "The node ran out of memory or disk; kubelet evicted lower-priority pods.",
+  "confidence": "medium",
+  "severity": "medium",
+  "check": [
+   "kubectl describe node <node> | grep -i pressure",
+   "kubectl get pods -A --field-selector status.phase=Failed"
+  ],
+  "fix": [
+   "Set ephemeral-storage limits, clean logs/emptyDir use, right-size requests"
+  ],
+  "prevent": [
+   "Alert on node pressure conditions",
+   "Set priority classes for critical pods"
+  ],
+  "learn": "Pods without requests are evicted first. Evictions are a node problem showing up in pods.",
+  "example": "Status: Failed\nReason: Evicted\nMessage: The node was low on resource: ephemeral-storage."
+ },
+ {
+  "id": "k8s-quota",
+  "title": "Namespace quota or limit range blocked the pod",
+  "match": [
+   "exceeded quota",
+   "forbidden: failed quota",
+   "must specify (limits|requests)"
+  ],
+  "cause": "ResourceQuota/LimitRange in the namespace rejected the pod spec.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "kubectl describe quota -n <ns>",
+   "kubectl describe limitrange -n <ns>"
+  ],
+  "fix": [
+   "Add requests/limits or ask for a higher quota"
+  ],
+  "prevent": [
+   "Default requests via LimitRange; quota dashboards per team"
+  ],
+  "learn": "These fail at admission, so you see them on the ReplicaSet events, not the pod.",
+  "example": "Error creating: pods \"api-7d\" is forbidden: exceeded quota: team-quota, requested: limits.memory=2Gi"
+ },
+ {
+  "id": "k8s-rbac",
+  "title": "Service account not allowed to do something",
+  "match": [
+   "cannot (get|list|watch|create|patch|update|delete) resource",
+   "is forbidden: User \\\"system:serviceaccount"
+  ],
+  "cause": "The service account lacks a Role/ClusterRole binding for that verb and resource.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "kubectl auth can-i <verb> <resource> --as system:serviceaccount:<ns>:<sa> -n <ns>"
+  ],
+  "fix": [
+   "Bind the smallest Role that grants exactly that verb/resource"
+  ],
+  "prevent": [
+   "Keep RBAC in Git and test with `kubectl auth can-i` in CI"
+  ],
+  "learn": "Access/privilege issues are the most discussed Kubernetes misconfiguration. `auth can-i --as` answers it in one command.",
+  "example": "pods is forbidden: User \"system:serviceaccount:ci:deployer\" cannot list resource \"pods\" in API group \"\" in the namespace \"prod\""
+ },
+ {
+  "id": "k8s-api-removed",
+  "title": "Manifest uses an API version removed in this cluster version",
+  "match": [
+   "no matches for kind .* in version",
+   "the server could not find the requested resource"
+  ],
+  "cause": "The apiVersion was removed/deprecated (e.g. after a cluster upgrade) or the CRD is not installed.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "kubectl api-resources | grep <kind>",
+   "kubectl version"
+  ],
+  "fix": [
+   "Update apiVersion (kubectl convert / pluto), or install the CRD first"
+  ],
+  "prevent": [
+   "Run pluto/kubent in CI before cluster upgrades"
+  ],
+  "learn": "Version incompatibility is a top Kubernetes defect class; check before every upgrade, not after.",
+  "example": "error: resource mapping not found for name: \"web\" namespace: \"\" from \"ing.yaml\": no matches for kind \"Ingress\" in version \"extensions/v1beta1\""
+ },
+ {
+  "id": "k8s-svc-no-endpoints",
+  "title": "Service has no endpoints (selector does not match pods)",
+  "match": [
+   "no endpoints available for service",
+   "Endpoints:\\s*<none>"
+  ],
+  "cause": "The Service selector does not match pod labels, or matching pods are not Ready.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "kubectl get endpoints <svc> -n <ns>",
+   "kubectl get pods -n <ns> --show-labels"
+  ],
+  "fix": [
+   "Make the Service selector match the pod template labels"
+  ],
+  "prevent": [
+   "Lint selectors vs labels in CI (kube-linter / policy)"
+  ],
+  "learn": "A Service with no endpoints is almost always a label typo or unready pods.",
+  "example": "Error: no endpoints available for service \"api\"\nEndpoints:  <none>"
+ }
+]

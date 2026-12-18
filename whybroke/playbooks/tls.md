@@ -1,0 +1,6 @@
+# Certificates and TLS
+Evidence: about a third of organisations had an outage from an expired certificate in the past year, and public certificate lifetimes are shrinking (47 days by 2029).
+Order of checks: what certificate is **actually served** (SNI matters) → dates (notBefore/notAfter) → names (SANs) → chain (leaf + intermediates) → client trust store (private CA?) → protocol/cipher compatibility → clock skew on the client.
+Hidden causes: default ingress certificate served because SNI or host rules do not match; renewed cert stored but pods/proxies still cache the old one; missing intermediate (browsers tolerate it, curl/Go/Java do not); cert-manager challenges failing silently (DNS-01 permissions, HTTP-01 blocked by redirects); mTLS client cert expiry inside meshes; Java/Python bundles with old CA stores; 'wrong version number' = TLS to a plain-HTTP port.
+Prevent: automated issuance/renewal (cert-manager, ACME, cloud managed certs), expiry alerts at 21 and 7 days, chain checks in synthetic monitoring, inventory of where each certificate is deployed.
+Read-only commands: `openssl s_client -connect host:443 -servername host -showcerts </dev/null`, `openssl x509 -noout -dates -subject -ext subjectAltName`, `kubectl get certificate,certificaterequest,challenge -A` (cert-manager).

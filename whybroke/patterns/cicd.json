@@ -1,0 +1,292 @@
+[
+ {
+  "id": "ci-tests-failed",
+  "title": "Test suite failed",
+  "match": [
+   "Tests? (run|failed):.*[1-9]\\d* (failed|failures)",
+   "FAILED tests?/",
+   "\\d+ failed, \\d+ passed",
+   "There were test failures"
+  ],
+  "cause": "One or more tests failed. Test failures are the most common CI failure type (~32% in a 375-failure study).",
+  "confidence": "medium",
+  "severity": "medium",
+  "check": [
+   "Re-run only the failed test locally with the same versions",
+   "gh run view <id> --log-failed"
+  ],
+  "fix": [
+   "Fix the code or the test; if it passes on re-run, treat it as flaky, not fixed"
+  ],
+  "prevent": [
+   "Track flaky tests (rerun history) and quarantine them with an owner"
+  ],
+  "learn": "Check whether the same test failed on main recently. If it did, it is flaky or an upstream break, not your PR.",
+  "example": "FAILED tests/test_api.py::test_login - AssertionError\n3 failed, 120 passed in 41s"
+ },
+ {
+  "id": "ci-compile",
+  "title": "Code does not compile/build",
+  "match": [
+   "error: cannot find symbol",
+   "COMPILATION ERROR",
+   "error TS\\d+:",
+   "SyntaxError:",
+   "cannot find package",
+   "error\\[E\\d+\\]"
+  ],
+  "cause": "The code does not build in CI's environment (missing import, type error, wrong language version).",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "Build locally with the same toolchain version as CI"
+  ],
+  "fix": [
+   "Fix the reported file:line; align the language/toolchain version with CI"
+  ],
+  "prevent": [
+   "Pre-commit build/type check"
+  ],
+  "learn": "If it builds locally but not in CI, compare toolchain versions and lockfiles first.",
+  "example": "src/main/java/App.java:[12,8] error: cannot find symbol"
+ },
+ {
+  "id": "ci-deps-conflict",
+  "title": "Dependency resolution failed or conflicts",
+  "match": [
+   "ERESOLVE",
+   "Could not resolve dependencies",
+   "ResolutionImpossible",
+   "version solving failed",
+   "conflicting dependencies",
+   "No matching distribution found"
+  ],
+  "cause": "Dependency versions conflict or a package/version cannot be found (~12% of CI failures in one study are conflicts).",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "Diff the lockfile against main",
+   "Check whether a new upstream release appeared today"
+  ],
+  "fix": [
+   "Pin the conflicting package; commit the lockfile"
+  ],
+  "prevent": [
+   "Always commit lockfiles; Dependabot/Renovate in small batches"
+  ],
+  "learn": "Sudden failures with no code change usually mean an unpinned dependency released a new version.",
+  "example": "npm ERR! code ERESOLVE\nnpm ERR! ERESOLVE unable to resolve dependency tree"
+ },
+ {
+  "id": "ci-permissions-token",
+  "title": "Workflow token lacks permission",
+  "match": [
+   "Resource not accessible by integration",
+   "403.*GITHUB_TOKEN",
+   "Permission to .* denied to github-actions"
+  ],
+  "cause": "The job's GITHUB_TOKEN permissions (or fork PR restrictions) do not allow the action.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "Check the workflow/job `permissions:` block",
+   "Is the run from a fork PR?"
+  ],
+  "fix": [
+   "Grant the minimal permission to that job only (e.g. pull-requests: write)"
+  ],
+  "prevent": [
+   "Default `permissions: {}` at workflow level and grant per job"
+  ],
+  "learn": "Fork PRs get a read-only token by design; that is not a bug to work around.",
+  "example": "Error: Resource not accessible by integration"
+ },
+ {
+  "id": "ci-secret-missing",
+  "title": "Secret or variable empty in the job",
+  "match": [
+   "Input required and not supplied",
+   "secret .* (not set|is empty)",
+   "credentials could not be loaded"
+  ],
+  "cause": "A secret/variable is not defined for this repo, environment or event (secrets are not passed to fork PRs).",
+  "confidence": "medium",
+  "severity": "medium",
+  "check": [
+   "Settings \u2192 Secrets and variables: is it defined at the right level (repo/environment)?"
+  ],
+  "fix": [
+   "Define it at the right scope or gate the step on its presence"
+  ],
+  "prevent": [
+   "Fail early with an explicit check step"
+  ],
+  "learn": "Environment-scoped secrets only exist in jobs that declare that `environment:`.",
+  "example": "Error: Input required and not supplied: aws-region"
+ },
+ {
+  "id": "ci-oidc",
+  "title": "Cloud OIDC login failed in CI",
+  "match": [
+   "Not authorized to perform sts:AssumeRoleWithWebIdentity",
+   "AADSTS700213",
+   "AADSTS70021",
+   "unable to exchange token",
+   "Could not fetch an OIDC token"
+  ],
+  "cause": "The cloud trust policy does not match the token's subject/audience, or `id-token: write` is missing.",
+  "confidence": "high",
+  "severity": "high",
+  "check": [
+   "Job has `permissions: id-token: write`?",
+   "Compare the trust condition (sub) with repo:<owner>/<repo>:ref|environment|pull_request"
+  ],
+  "fix": [
+   "Fix the trust subject to match how the job runs (branch vs environment vs PR)"
+  ],
+  "prevent": [
+   "Keep trust subjects in Terraform with tests"
+  ],
+  "learn": "Jobs with `environment:` send sub=repo:o/r:environment:NAME, not the branch. That mismatch is the classic cause.",
+  "example": "Error: Not authorized to perform sts:AssumeRoleWithWebIdentity"
+ },
+ {
+  "id": "ci-runner-disk",
+  "title": "Runner ran out of disk",
+  "match": [
+   "No space left on device",
+   "You are running out of disk space"
+  ],
+  "cause": "Build artifacts, Docker layers or caches filled the runner disk.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "df -h in a debug step",
+   "docker system df"
+  ],
+  "fix": [
+   "Free space early (remove unused toolchains), slim images, use a larger runner"
+  ],
+  "prevent": [
+   "Multi-stage builds; prune caches"
+  ],
+  "learn": "Hosted runners have limited free disk; large Docker builds hit it first.",
+  "example": "System.IO.IOException: No space left on device"
+ },
+ {
+  "id": "ci-timeout",
+  "title": "Job timed out or was cancelled",
+  "match": [
+   "The job running on runner .* has exceeded the maximum execution time",
+   "The operation was canceled",
+   "exceeded the timeout"
+  ],
+  "cause": "A step hung (waiting for input, network, deadlock) or the job is simply too slow.",
+  "confidence": "medium",
+  "severity": "medium",
+  "check": [
+   "Find the last log line before the timeout"
+  ],
+  "fix": [
+   "Add per-step timeout-minutes; fix the hang (non-interactive flags, retries with backoff)"
+  ],
+  "prevent": [
+   "Cache dependencies; split long jobs"
+  ],
+  "learn": "A step that waits for interactive input looks exactly like a slow step. Check for prompts.",
+  "example": "##[error]The job running on runner GitHub Actions 3 has exceeded the maximum execution time of 360 minutes."
+ },
+ {
+  "id": "ci-yaml",
+  "title": "Workflow file is invalid",
+  "match": [
+   "Invalid workflow file",
+   "Unrecognized named-value",
+   "yaml: line \\d+:",
+   "Unexpected value"
+  ],
+  "cause": "Syntax or expression error in the workflow YAML.",
+  "confidence": "high",
+  "severity": "low",
+  "check": [
+   "actionlint .github/workflows/*.yml"
+  ],
+  "fix": [
+   "Fix the reported line/expression"
+  ],
+  "prevent": [
+   "Run actionlint in pre-commit/CI"
+  ],
+  "learn": "actionlint catches these before you push, which ends the commit-push-wait loop.",
+  "example": "Invalid workflow file: .github/workflows/ci.yml#L14\nUnrecognized named-value: 'secret'"
+ },
+ {
+  "id": "ci-rate-limit",
+  "title": "Rate limit hit (GitHub API or registry)",
+  "match": [
+   "API rate limit exceeded",
+   "toomanyrequests",
+   "You have reached your pull rate limit"
+  ],
+  "cause": "Anonymous or shared-token requests exceeded GitHub API or Docker Hub limits.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "Which token/registry is used?"
+  ],
+  "fix": [
+   "Authenticate pulls/API calls; mirror base images to your own registry"
+  ],
+  "prevent": [
+   "Use a pull-through cache"
+  ],
+  "learn": "Docker Hub anonymous pull limits are per IP, and shared runners share IPs.",
+  "example": "toomanyrequests: You have reached your pull rate limit."
+ },
+ {
+  "id": "ci-action-missing",
+  "title": "Action or version cannot be resolved",
+  "match": [
+   "Unable to resolve action",
+   "An action could not be found at the URI",
+   "Node(\\.js)? \\d+ (is )?(deprecated|not supported)"
+  ],
+  "cause": "The referenced action/tag does not exist or uses a removed runtime.",
+  "confidence": "high",
+  "severity": "medium",
+  "check": [
+   "Check the action repo for the tag"
+  ],
+  "fix": [
+   "Bump to a current major version"
+  ],
+  "prevent": [
+   "Dependabot for github-actions"
+  ],
+  "learn": "Runtime deprecations break many workflows on the same day. Check the action's releases.",
+  "example": "Error: Unable to resolve action `actions/setup-nodee@v4`, repository not found"
+ },
+ {
+  "id": "ci-gitlab-jenkins",
+  "title": "GitLab/Jenkins job failure",
+  "match": [
+   "ERROR: Job failed: exit code \\d+",
+   "Finished: FAILURE",
+   "ERROR: Job failed: execution took longer"
+  ],
+  "cause": "The job's script returned non-zero; the real error is above this line.",
+  "confidence": "low",
+  "severity": "medium",
+  "check": [
+   "Scroll to the first error above the final line"
+  ],
+  "fix": [
+   "Fix the first failing command"
+  ],
+  "prevent": [
+   "Use set -euo pipefail so the first failure stops the job"
+  ],
+  "learn": "The last line only says it failed. The first error is the cause.",
+  "example": "ERROR: Job failed: exit code 1"
+ }
+]

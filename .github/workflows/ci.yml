@@ -1,0 +1,16 @@
+name: ci
+on: [push, pull_request]
+permissions: {}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    permissions: {contents: read}
+    strategy:
+      matrix: {python: ["3.9", "3.12"]}
+    steps:
+      - uses: actions/checkout@v6
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "${{ matrix.python }}"}
+      - run: python -m unittest discover -s tests -v
+      - run: pip install . && whybroke --demo k8s-oomkilled --offline && echo "kubectl delete pod x" | whybroke --offline --format json >/dev/null

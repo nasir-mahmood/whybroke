@@ -1,0 +1,6 @@
+# Helm and GitOps (Argo CD)
+Order of checks: `helm status` / `helm history` (which revision failed, is a release pending?) → render the chart (`helm template --debug`) → for timeouts, diagnose the pods Helm waited for. Argo CD: the Application `status.operationState.message` and `status.conditions` name the failing object.
+Hidden causes: interrupted CI job leaving `pending-upgrade`; objects created by kubectl then adopted by Helm (ownership metadata); values precedence surprises (`--set` vs `-f` order, subchart scoping); CRDs not upgraded by Helm (`crds/` only installs); hooks failing silently; Argo CD OutOfSync loops from controllers mutating fields (HPA replicas, webhook-injected sidecars, defaulted fields) → `ignoreDifferences`; sync waves missing so CRDs/namespaces apply after dependants; repo credential expiry breaking every app at once.
+Blast radius: a shared library chart or ApplicationSet change affects many apps; cluster-wide CRD changes.
+Prevent: `helm lint` + `helm template | kubeconform` in CI, `--atomic --timeout`, one owner per object, Argo CD self-heal with sync waves, diff in PRs (argocd app diff / helm diff).
+Read-only commands: `helm status|history|get values|get manifest`, `helm template --debug`, `kubectl get application <app> -n argocd -o yaml`, `argocd app diff`.

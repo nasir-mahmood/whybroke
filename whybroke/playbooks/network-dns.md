@@ -1,0 +1,7 @@
+# Networking and DNS
+Read the error type first: **refused** (reached host, nothing listening: wrong port/bind/service down) · **timeout** (packets dropped: firewall, SG/NSG, NetworkPolicy, routing, overloaded target) · **reset** (closed mid-stream: idle timeouts, LB, crashes, MTU) · **NXDOMAIN/no such host** (name does not exist in that resolver) · **SERVFAIL/DNS timeout** (resolver unhealthy).
+Order of checks: resolve the name from the **same place** as the failing client (inside the pod/subnet) → connect to IP:port from there → check policy layers between source and target (NetworkPolicy, SG/NSG/firewall, route tables, private endpoints/peering) → check the target is listening on 0.0.0.0, not 127.0.0.1.
+Kubernetes specifics: short Service names only resolve in the same namespace; `ndots:5` multiplies external lookups; CoreDNS saturation and conntrack races cause intermittent timeouts (NodeLocal DNSCache helps); Services with no endpoints; CNI IP exhaustion blocks new pods.
+Load balancers: 502 bad backend response · 503 no healthy backend · 504 backend too slow; resets at fixed intervals = idle timeout mismatch (keep-alive must be shorter than the LB timeout).
+Prevent: DNS and connectivity synthetic checks, documented flows as code, alerts on CoreDNS errors/latency and unhealthy targets.
+Read-only commands: `dig`, `nslookup`, `kubectl get endpoints`, `kubectl get networkpolicy -A`, `curl -v` (read-only GET), cloud "describe security group/NSG/firewall rule" calls.

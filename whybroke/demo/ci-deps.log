@@ -1,0 +1,6 @@
+Run npm ci
+npm ERR! code ERESOLVE
+npm ERR! ERESOLVE unable to resolve dependency tree
+npm ERR! Found: react@19.0.0
+npm ERR! Could not resolve dependency: peer react@"^18.0.0" from react-table@7.8.0
+##[error]Process completed with exit code 1.

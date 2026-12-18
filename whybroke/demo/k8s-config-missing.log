@@ -1,0 +1,4 @@
+Events:
+  Warning  Failed  12s (x5 over 1m)  kubelet  Error: couldn't find key DB_URL in Secret payments/api-secrets
+NAME                       READY   STATUS                       RESTARTS
+api-5c8d9f7b6-qq2lm        0/1     CreateContainerConfigError   0
