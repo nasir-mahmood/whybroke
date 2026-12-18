@@ -1,16 +1,27 @@
 name: release
 on:
+  workflow_dispatch:
+    inputs:
+      version: {description: "Version to release (matches CHANGELOG, e.g. 1.0.0)", required: true, default: "1.0.0"}
   push:
     tags: ["v*.*.*"]
 permissions:
   contents: write
+concurrency: {group: release, cancel-in-progress: false}
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.version) || github.ref_name }}
     steps:
       - uses: actions/checkout@v6
+        with: {fetch-depth: 0}
       - uses: actions/setup-python@v6
         with: {python-version: "3.13"}
+      - name: Check version matches the package
+        run: |
+          v="${TAG#v}"
+          grep -q "^version = \"$v\"" pyproject.toml || { echo "pyproject version is not $v"; exit 1; }
       - name: Test and build
         run: |
           python -m unittest discover -s tests
@@ -18,9 +29,14 @@ jobs:
           python -m build
       - name: Release notes from CHANGELOG
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          v="${TAG#v}"
           awk -v v="$v" '$0 ~ "^## \\["v"\\]"{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
-          printf '\n**Install:** `pipx install git+https://github.com/%s@%s`\n' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> notes.md
-      - name: Create GitHub release
+          printf '\n**Install:** `pipx install git+https://github.com/%s@%s`\n' "$GITHUB_REPOSITORY" "$TAG" >> notes.md
+      - name: Create release (and tag) on this commit
         env: {GH_TOKEN: "${{ github.token }}"}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "whybroke $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+        run: gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "whybroke $TAG" --notes-file notes.md
+      - name: Move the major tag (e.g. v1) for GitHub Action users
+        run: |
+          major="${TAG%%.*}"
+          git tag -f "$major" "$GITHUB_SHA"
+          git push -f origin "refs/tags/$major"
