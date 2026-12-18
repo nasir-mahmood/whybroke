@@ -6,7 +6,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions: {contents: read}
     strategy:
-      matrix: {python: ["3.9", "3.12"]}
+      fail-fast: false
+      matrix: {python: ["3.10", "3.13"]}
     steps:
       - uses: actions/checkout@v6
         with: {persist-credentials: false}

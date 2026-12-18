@@ -9,7 +9,7 @@ description = "Expert-level, read-only diagnosis for DevOps errors: CI/CD, Docke
 readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "Nasir Mahmood"}]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 keywords = ["devops", "sre", "kubernetes", "terraform", "troubleshooting", "claude", "ai"]
 
 [project.urls]
