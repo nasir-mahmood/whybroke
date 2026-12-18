@@ -52,6 +52,9 @@ def main(argv=None):
         if a.demo == "list":
             print("Demo scenarios:\n  " + "\n  ".join(demos) + "\n\nRun: whybroke --demo <name>  (add --offline for patterns only)")
             return 0
+        if a.demo not in demos:
+            print(f"Unknown demo '{a.demo}'. Choose one of: " + ", ".join(demos), file=sys.stderr)
+            return 2
         raw = (DEMO / f"{a.demo}.log").read_text()
     elif a.pod: raw, area = collect.pod(a.pod, a.namespace) + collect.changes(), area or "kubernetes"
     elif a.deploy: raw, area = collect.deploy(a.deploy, a.namespace) + collect.changes(), area or "kubernetes"

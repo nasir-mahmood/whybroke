@@ -17,7 +17,7 @@ jobs:
     if: github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
     steps:
-      - uses: nasir-mahmood/whybroke@v1
+      - uses: nasir-mahmood/whybroke@main
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}   # optional: omit for pattern-only mode
 ```
