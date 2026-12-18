@@ -48,12 +48,48 @@ kubectl describe pod checkout-6f9c -n shop | whybroke
 
 ## 🚀 Quick start
 
+### 1. Requirements
+| Need | Why | Check |
+|---|---|---|
+| **Python 3.10+** | runs whybroke (standard library only, nothing else to install) | `python3 --version` |
+| **pipx** *(recommended)* | installs CLI tools in their own isolated environment | `pipx --version` · install: `brew install pipx` / `sudo apt install pipx` / `pip install --user pipx` |
+| **Claude Code** *(optional)* | turns on AI diagnosis; without it whybroke uses its 76 built-in patterns | `claude --version` |
+| `kubectl`, `gh`, `helm`, `argocd`, `openssl`, `dig` *(optional)* | only needed for the matching `--pod`, `--ci`, `--helm`, `--argo`, `--cert`, `--dns` collectors | already on most DevOps machines |
+
+### 2. Install
 ```bash
-pipx install git+https://github.com/nasir-mahmood/whybroke   # installs `whybroke` and the short alias `why`
-whybroke --demo                                              # list 12 real-world broken scenarios
-whybroke --demo k8s-oomkilled                                # run one: no cluster or cloud account needed
+# Recommended
+pipx install git+https://github.com/nasir-mahmood/whybroke
+
+# Or with pip in a virtualenv
+python3 -m venv .venv && source .venv/bin/activate
+pip install git+https://github.com/nasir-mahmood/whybroke
+
+# Or from source (to contribute)
+git clone https://github.com/nasir-mahmood/whybroke && cd whybroke
+pip install -e . && python3 -m unittest discover -s tests
+```
+This gives you two commands: `whybroke` and the short alias `why`.
+
+### 3. Try it in 30 seconds (no cluster or cloud account needed)
+```bash
+whybroke --version                     # confirm the install
+whybroke --demo                        # list the 12 bundled broken scenarios
+whybroke --demo k8s-oomkilled          # a pod killed for memory
+whybroke --demo tf-replace --offline   # a plan that would destroy a database (patterns only)
+whybroke --demo ci-oidc --format markdown > diagnosis.md   # ready to paste into a ticket or PR
 ```
 
+### 4. Turn on AI diagnosis (optional)
+```bash
+npm install -g @anthropic-ai/claude-code   # skip if `claude` is already installed
+claude                                     # sign in once; whybroke reuses this login
+whybroke --demo k8s-oomkilled              # now answered by Claude using the expert playbooks
+```
+whybroke never asks for or stores an API key. Add `--offline` any time to keep everything on your machine,
+or `--model <name>` to choose the Claude model.
+
+### 5. Use it on a real problem
 | You have | Run |
 |---|---|
 | An error in your terminal | `some-command 2>&1 \| why` |
@@ -66,7 +102,9 @@ whybroke --demo k8s-oomkilled                                # run one: no clust
 | "It worked yesterday" | `whybroke --changes -n shop` |
 | A saved log file | `whybroke -f build.log` |
 
-Output as `--format text` (default), `markdown` (for tickets and PRs) or `json` (for scripts).
+**Useful flags:** `-n <namespace>` · `--area kubernetes` (skip auto-detect) · `--offline` · `--format text|markdown|json` · `--repo owner/name` (for `--ci`).
+
+**Shell tip:** add `alias wb='whybroke'` and pipe anything into it: `make deploy 2>&1 | wb`.
 
 ## 🎯 What you get
 
