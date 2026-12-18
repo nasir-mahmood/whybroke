@@ -128,5 +128,15 @@ class Demos(unittest.TestCase):
         self.assertIn("forces replacement", buf.getvalue())
 
 
+class KubectlPlugin(unittest.TestCase):
+    def test_translate(self):
+        from whybroke.kubectl import translate
+        self.assertEqual(translate(["pod/x", "-n", "shop"]), ["--pod", "x", "-n", "shop"])
+        self.assertEqual(translate(["deploy", "api", "--offline"]), ["--deploy", "api", "--offline"])
+        self.assertEqual(translate(["changes", "-n", "a"]), ["--changes", "-n", "a"])
+        self.assertIsNone(translate(["secret/x"]))
+        self.assertIsNone(translate([]))
+
+
 if __name__ == "__main__":
     unittest.main()

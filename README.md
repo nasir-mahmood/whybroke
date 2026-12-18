@@ -10,6 +10,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
   <br>
   <img src="https://img.shields.io/badge/Claude%20Code-plugin-D97757?logo=anthropic&logoColor=white" alt="Claude Code plugin">
+  <img src="https://img.shields.io/badge/kubectl-plugin-326CE5?logo=kubernetes&logoColor=white" alt="kubectl plugin">
   <img src="https://img.shields.io/badge/GitHub%20Action-ready-2088FF?logo=githubactions&logoColor=white" alt="GitHub Action">
   <img src="https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white" alt="Kubernetes">
   <img src="https://img.shields.io/badge/Terraform-844FBA?logo=terraform&logoColor=white" alt="Terraform">
@@ -39,11 +40,12 @@ it asks *what changed*, tests several causes against the evidence, gives you a s
 shows you how an expert would have spotted it. **It never changes anything.**
 
 ```bash
-kubectl describe pod checkout-6f9c -n shop | whybroke
+kubectl why pod/checkout-6f9c -n shop          # as a kubectl plugin
+kubectl describe pod checkout-6f9c -n shop | why # or pipe anything in
 ```
 
 <p align="center">
-  <img src="docs/assets/demo.svg" alt="whybroke diagnosing an OOMKilled pod" width="88%">
+  <img src="docs/assets/demo.gif" alt="kubectl why: diagnosing an OOMKilled pod in seconds" width="88%">
 </p>
 
 ## 🚀 Quick start
@@ -69,7 +71,7 @@ pip install git+https://github.com/nasir-mahmood/whybroke
 git clone https://github.com/nasir-mahmood/whybroke && cd whybroke
 pip install -e . && python3 -m unittest discover -s tests
 ```
-This gives you two commands: `whybroke` and the short alias `why`.
+This gives you three commands: `whybroke`, the short alias `why`, and `kubectl-why`, so **`kubectl why` works as a kubectl plugin** straight away (kubectl picks up any `kubectl-*` command on your PATH).
 
 ### 3. Try it in 30 seconds (no cluster or cloud account needed)
 ```bash
@@ -93,13 +95,13 @@ or `--model <name>` to choose the Claude model.
 | You have | Run |
 |---|---|
 | An error in your terminal | `some-command 2>&1 \| why` |
-| A broken pod | `whybroke --pod checkout-6f9c -n shop` |
-| A broken deployment | `whybroke --deploy checkout -n shop` |
+| A broken pod | `kubectl why pod/checkout-6f9c -n shop` or `whybroke --pod checkout-6f9c -n shop` |
+| A broken deployment | `kubectl why deploy/checkout -n shop` |
 | A failed GitHub Actions run | `whybroke --ci` (latest) or `whybroke --ci 1234567890` |
 | A stuck Helm release / Argo CD app | `whybroke --helm checkout -n shop` · `whybroke --argo checkout` |
 | A scary `terraform plan` | `terraform plan 2>&1 \| why` |
 | A TLS or DNS problem | `whybroke --cert api.example.com` · `whybroke --dns api.example.com` |
-| "It worked yesterday" | `whybroke --changes -n shop` |
+| "It worked yesterday" | `kubectl why changes -n shop` or `whybroke --changes` |
 | A saved log file | `whybroke -f build.log` |
 
 **Useful flags:** `-n <namespace>` · `--area kubernetes` (skip auto-detect) · `--offline` · `--format text|markdown|json` · `--repo owner/name` (for `--ci`).
@@ -186,6 +188,8 @@ flowchart LR
 - ✅ **No telemetry, no API keys, zero dependencies** (Python standard library only).
 
 ## 🔌 Use it everywhere
+
+**kubectl plugin:** installed automatically with whybroke. `kubectl why pod/<name>`, `kubectl why deploy/<name>`, `kubectl why changes`, plus any whybroke flag (`--offline`, `--format markdown`).
 
 **Claude Code plugin:** adds `/why`, the expert diagnosis skill, and a guard that blocks infrastructure changes and
 secret reads during your Claude Code sessions.

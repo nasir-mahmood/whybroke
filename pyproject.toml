@@ -18,6 +18,7 @@ Homepage = "https://github.com/nasir-mahmood/whybroke"
 [project.scripts]
 whybroke = "whybroke.cli:main"
 why = "whybroke.cli:main"
+kubectl-why = "whybroke.kubectl:main"
 
 [tool.setuptools.packages.find]
 include = ["whybroke*"]
